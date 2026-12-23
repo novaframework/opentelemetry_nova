@@ -6,12 +6,11 @@ OpenTelemetry instrumentation for Nova. See the README for the full setup.
 -export([setup/0, setup/1]).
 
 -include_lib("opentelemetry_api/include/opentelemetry.hrl").
--include_lib("opentelemetry_api_experimental/include/otel_meter.hrl").
 
 -doc "Creates the HTTP server metric instruments. Call it once from your application's `start/2`.".
 setup() ->
     opentelemetry:get_application_tracer(?MODULE),
-    ?create_histogram('http.server.request.duration', #{
+    otel_meter:create_histogram(meter(), 'http.server.request.duration', #{
         description => <<"Duration of HTTP server requests">>,
         unit => s,
         advisory_params => #{
@@ -20,15 +19,15 @@ setup() ->
             ]
         }
     }),
-    ?create_updown_counter('http.server.active_requests', #{
+    otel_meter:create_updown_counter(meter(), 'http.server.active_requests', #{
         description => <<"Number of active HTTP server requests">>,
         unit => '{request}'
     }),
-    ?create_histogram('http.server.request.body.size', #{
+    otel_meter:create_histogram(meter(), 'http.server.request.body.size', #{
         description => <<"Size of HTTP server request bodies">>,
         unit => 'By'
     }),
-    ?create_histogram('http.server.response.body.size', #{
+    otel_meter:create_histogram(meter(), 'http.server.response.body.size', #{
         description => <<"Size of HTTP server response bodies">>,
         unit => 'By'
     }),
@@ -48,4 +47,11 @@ setup(Opts) ->
         PromOpts when is_map(PromOpts) ->
             {ok, _} = otel_nova_prom_server:start_link(PromOpts),
             ok
+    end.
+
+-spec meter() -> otel_meter:t().
+meter() ->
+    case opentelemetry:get_application_scope(?MODULE) of
+        undefined -> opentelemetry_experimental:get_meter();
+        Scope -> opentelemetry_experimental:get_meter(Scope)
     end.
