@@ -3,6 +3,7 @@
 
 -compile(export_all).
 -compile(nowarn_export_all).
+-export([all/0]).
 
 -include_lib("common_test/include/ct.hrl").
 -include_lib("stdlib/include/assert.hrl").
@@ -401,14 +402,9 @@ plugin_sets_logger_metadata_with_trace_ids(_Config) ->
     Env = #{app => my_app, callback => fun fake_controller:index/1},
     State = run_plugin(DownReq, Env, State0),
 
-    Meta = logger:get_process_metadata(),
-    ?assert(is_map(Meta)),
-    TraceId = maps:get(trace_id, Meta, undefined),
-    SpanId = maps:get(span_id, Meta, undefined),
-    ?assert(is_binary(TraceId)),
-    ?assert(is_binary(SpanId)),
-    ?assertEqual(32, byte_size(TraceId)),
-    ?assertEqual(16, byte_size(SpanId)),
+    #{trace_id := TraceId, span_id := SpanId} = logger:get_process_metadata(),
+    ?assertMatch(<<_:32/binary>>, TraceId),
+    ?assertMatch(<<_:16/binary>>, SpanId),
 
     {_Cmds1, State1} = otel_nova_stream_h:info(1, {response, 200, #{}, <<"OK">>}, State),
     otel_nova_stream_h:terminate(1, normal, State1),
@@ -476,8 +472,8 @@ metrics_request_duration(_Config) ->
         ?assert(DP#histogram_datapoint.sum >= 0),
         ?assert(DP#histogram_datapoint.count >= 1),
         Attrs = DP#histogram_datapoint.attributes,
-        ?assertEqual(<<"GET">>, maps:get('http.request.method', Attrs)),
-        ?assertEqual(<<"http">>, maps:get('url.scheme', Attrs)),
+        ?assertMatch(#{'http.request.method' := <<"GET">>}, Attrs),
+        ?assertMatch(#{'url.scheme' := <<"http">>}, Attrs),
         ?assertNotMatch(#{'server.address' := _}, Attrs),
         ?assertNotMatch(#{'server.port' := _}, Attrs)
     end).
@@ -527,8 +523,8 @@ metrics_request_duration_with_route(_Config) ->
         #histogram{datapoints = Datapoints} = Data,
         DP = find_datapoint_with_status(200, Datapoints),
         Attrs = DP#histogram_datapoint.attributes,
-        ?assertEqual(<<"/users">>, maps:get('http.route', Attrs)),
-        ?assertEqual(200, maps:get('http.response.status_code', Attrs))
+        ?assertMatch(#{'http.route' := <<"/users">>}, Attrs),
+        ?assertMatch(#{'http.response.status_code' := 200}, Attrs)
     end).
 
 metrics_error_type_in_metrics(_Config) ->
@@ -544,7 +540,7 @@ metrics_error_type_in_metrics(_Config) ->
         #histogram{datapoints = Datapoints} = Data,
         DP = find_datapoint_with_status(500, Datapoints),
         Attrs = DP#histogram_datapoint.attributes,
-        ?assertEqual(<<"500">>, maps:get('error.type', Attrs))
+        ?assertMatch(#{'error.type' := <<"500">>}, Attrs)
     end).
 
 metrics_active_requests(_Config) ->
