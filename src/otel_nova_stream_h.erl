@@ -38,7 +38,6 @@ both spans and metrics. Spans keep the sent value as
 -include_lib("kernel/include/logger.hrl").
 -include_lib("opentelemetry_api/include/otel_tracer.hrl").
 -include_lib("opentelemetry_api/include/opentelemetry.hrl").
--include_lib("opentelemetry_api_experimental/include/otel_meter.hrl").
 
 -record(state, {
     next :: undefined | {module(), term()},
@@ -117,7 +116,13 @@ start_request(Req, State) ->
     ),
     Ctx = otel_tracer:set_current_span(ParentCtx, SpanCtx),
     safely(
-        init, fun() -> ?updown_counter_add('http.server.active_requests', 1, MetricAttrs) end, ok
+        init,
+        fun() ->
+            otel_updown_counter:add(
+                otel_ctx:get_current(), meter(), 'http.server.active_requests', 1, MetricAttrs
+            )
+        end,
+        ok
     ),
     {Req#{?CTX_KEY => Ctx}, State#state{span_ctx = SpanCtx, metric_attrs = MetricAttrs}}.
 
@@ -162,7 +167,9 @@ finish_request(State = #state{span_ctx = SpanCtx, status_code = StatusCode}) ->
     safely(terminate, fun() -> record_metrics(State) end, ok).
 
 end_active_request(#state{metric_attrs = MetricAttrs}) ->
-    ?updown_counter_add('http.server.active_requests', -1, MetricAttrs).
+    otel_updown_counter:add(
+        otel_ctx:get_current(), meter(), 'http.server.active_requests', -1, MetricAttrs
+    ).
 
 record_metrics(#state{
     status_code = StatusCode,
@@ -175,7 +182,9 @@ record_metrics(#state{
     Duration =
         erlang:convert_time_unit(erlang:monotonic_time() - ReqStart, native, microsecond) / 1000000,
     FinalAttrs = maps:merge(MetricAttrs, maps:merge(route_attrs(Route), status_attrs(StatusCode))),
-    ?histogram_record('http.server.request.duration', Duration, FinalAttrs),
+    otel_histogram:record(
+        otel_ctx:get_current(), meter(), 'http.server.request.duration', Duration, FinalAttrs
+    ),
     record_if_positive('http.server.request.body.size', ReqBodyLen, FinalAttrs),
     record_if_positive('http.server.response.body.size', RespBodyLen, FinalAttrs),
     ok.
@@ -312,6 +321,13 @@ protocol_version(#{version := 'HTTP/3'}) -> ~"3";
 protocol_version(_) -> ~"1.1".
 
 record_if_positive(Name, Value, Attrs) when Value > 0 ->
-    ?histogram_record(Name, Value, Attrs);
+    otel_histogram:record(otel_ctx:get_current(), meter(), Name, Value, Attrs);
 record_if_positive(_, _, _) ->
     ok.
+
+-spec meter() -> otel_meter:t().
+meter() ->
+    case opentelemetry:get_application_scope(?MODULE) of
+        undefined -> opentelemetry_experimental:get_meter();
+        Scope -> opentelemetry_experimental:get_meter(Scope)
+    end.

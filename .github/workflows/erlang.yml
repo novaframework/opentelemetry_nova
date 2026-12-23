@@ -4,10 +4,13 @@ on: [push, pull_request]
 
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v1
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.13.1
     with:
-      otp-version: '28.5'
+      otp-version: '29.2.1'
       rebar3-version: '3.26.0'
       enable-eunit: false
       enable-ct: true
       enable-ex-doc: true
+      enable-elp-lint: true
+      enable-elp-eqwalize: true
+      elp-eqwalize-scope: 'all'

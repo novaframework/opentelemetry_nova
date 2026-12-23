@@ -3,6 +3,7 @@
 
 -compile(export_all).
 -compile(nowarn_export_all).
+-export([all/0]).
 
 -include_lib("common_test/include/ct.hrl").
 -include_lib("stdlib/include/assert.hrl").
@@ -82,8 +83,8 @@ format_histogram(_Config) ->
                     explicit_bounds = [0.01, 0.05, 0.1],
                     exemplars = [],
                     flags = 0,
-                    min = 0.005,
-                    max = 0.1
+                    min = otel_nova_test_typing:ill_typed(0.005),
+                    max = otel_nova_test_typing:ill_typed(0.1)
                 }
             ],
             aggregation_temporality = temporality_cumulative
@@ -377,8 +378,8 @@ unit_suffix_seconds(_Config) ->
                     explicit_bounds = [1.0],
                     exemplars = [],
                     flags = 0,
-                    min = 0.5,
-                    max = 0.5
+                    min = otel_nova_test_typing:ill_typed(0.5),
+                    max = otel_nova_test_typing:ill_typed(0.5)
                 }
             ],
             aggregation_temporality = temporality_cumulative
@@ -529,8 +530,14 @@ http_endpoint(_Config) ->
     },
     otel_nova_prom_exporter:export(metrics, [Metric], undefined, #{}),
 
-    {ok, {{_, 200, _}, Headers, Body}} =
-        httpc:request(get, {"http://localhost:19464/metrics", []}, [], []),
+    {Headers, Body} =
+        case
+            httpc:request(
+                get, {"http://localhost:19464/metrics", []}, [], [{body_format, binary}]
+            )
+        of
+            {ok, {{_, 200, _}, H, B}} when is_list(H), is_binary(B) -> {H, B}
+        end,
 
     ContentType = proplists:get_value("content-type", Headers),
     ?assertMatch("text/plain" ++ _, ContentType),

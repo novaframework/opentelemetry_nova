@@ -3,6 +3,7 @@
 
 -compile(export_all).
 -compile(nowarn_export_all).
+-export([all/0]).
 
 -include_lib("common_test/include/ct.hrl").
 -include_lib("stdlib/include/assert.hrl").
