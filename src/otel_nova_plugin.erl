@@ -21,6 +21,13 @@ failures are logged without request data and never fail the request.
 
 -export([pre_request/4, post_request/4, plugin_info/0]).
 
+-doc """
+Attaches the server span context, annotates the span as described in the
+module doc and returns `{ok, Req, State}` unchanged. Exceptions raised while
+instrumenting are logged and swallowed.
+""".
+-spec pre_request(cowboy_req:req(), Env :: map(), Opts :: term(), State) ->
+    {ok, cowboy_req:req(), State}.
 pre_request(Req, Env, _Opts, State) ->
     try
         instrument(Req, Env)
@@ -30,9 +37,21 @@ pre_request(Req, Env, _Opts, State) ->
     end,
     {ok, Req, State}.
 
+-doc "Does nothing; returns `{ok, Req, State}`.".
+-spec post_request(cowboy_req:req(), Env :: term(), Opts :: term(), State) ->
+    {ok, cowboy_req:req(), State}.
 post_request(Req, _Env, _Opts, State) ->
     {ok, Req, State}.
 
+-doc "Returns the plugin's title, version, URL, authors and description.".
+-spec plugin_info() ->
+    #{
+        title := binary(),
+        version := binary(),
+        url := binary(),
+        authors := [binary()],
+        description := binary()
+    }.
 plugin_info() ->
     #{
         title => <<"otel_nova_plugin">>,

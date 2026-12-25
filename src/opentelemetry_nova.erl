@@ -8,6 +8,7 @@ OpenTelemetry instrumentation for Nova. See the README for the full setup.
 -include_lib("opentelemetry_api/include/opentelemetry.hrl").
 
 -doc "Creates the HTTP server metric instruments. Call it once from your application's `start/2`.".
+-spec setup() -> ok.
 setup() ->
     opentelemetry:get_application_tracer(?MODULE),
     otel_meter:create_histogram(meter(), 'http.server.request.duration', #{
@@ -39,6 +40,7 @@ Same as `setup/0`. With `#{prometheus => #{port => Port}}` it also starts
 `otel_nova_prom_server:child_spec/1` to your supervisor instead, so the
 listener is stopped with your application.
 """.
+-spec setup(#{prometheus => map()}) -> ok.
 setup(Opts) ->
     setup(),
     case maps:get(prometheus, Opts, undefined) of

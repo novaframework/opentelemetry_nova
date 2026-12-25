@@ -25,9 +25,12 @@ another host reach it, and restrict who can connect at the network level.
 -define(LISTENER, otel_nova_prom_listener).
 
 -doc "Starts the server and its listener. `port` defaults to 9464 and `ip` to `{127, 0, 0, 1}`.".
+-spec start_link(#{port => inet:port_number(), ip => inet:ip_address()}) -> gen_server:start_ret().
 start_link(Opts) ->
     gen_server:start_link({local, ?MODULE}, ?MODULE, Opts, []).
 
+-doc "Stops the server started with `start_link/1` and its listener.".
+-spec stop() -> ok.
 stop() ->
     gen_server:stop(?MODULE).
 
@@ -45,6 +48,7 @@ child_spec(Opts) ->
 %% gen_server callbacks
 %%--------------------------------------------------------------------
 
+-doc false.
 init(Opts) ->
     process_flag(trap_exit, true),
     Port = maps:get(port, Opts, ?DEFAULT_PORT),
@@ -59,15 +63,19 @@ init(Opts) ->
     }),
     {ok, #{listener_pid => Pid, port => Port}}.
 
+-doc false.
 handle_call(_Request, _From, State) ->
     {reply, ok, State}.
 
+-doc false.
 handle_cast(_Msg, State) ->
     {noreply, State}.
 
+-doc false.
 handle_info(_Info, State) ->
     {noreply, State}.
 
+-doc false.
 terminate(_Reason, _State) ->
     _ = cowboy:stop_listener(?LISTENER),
     ok.
