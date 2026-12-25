@@ -4,7 +4,7 @@ on: [push, pull_request]
 
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.13.1
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.15.3
     with:
       otp-version: '29.2.1'
       rebar3-version: '3.26.0'
