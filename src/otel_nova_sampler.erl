@@ -29,12 +29,34 @@ spans only; a request with a sampled `traceparent` follows its parent.
 -include_lib("opentelemetry_api/include/opentelemetry.hrl").
 -include_lib("opentelemetry/include/otel_sampler.hrl").
 
+-doc """
+Sampler setup callback. Takes the list of `"METHOD /path"` binaries to
+exclude.
+""".
+-spec setup([binary()]) -> #{exclude := [binary()]}.
 setup(ExcludeList) when is_list(ExcludeList) ->
     #{exclude => ExcludeList}.
 
+-doc "Returns a description listing the excluded entries.".
+-spec description(#{exclude := [binary()]}) -> otel_sampler:description().
 description(#{exclude := List}) ->
     iolist_to_binary(io_lib:format("Exclude server spans: ~p", [List])).
 
+-doc """
+Returns `{?DROP, [], []}` for a server span whose name, or whose
+`"METHOD /path"` built from the `http.request.method` and `url.path`
+attributes, is in the exclude list, and `{?RECORD_AND_SAMPLE, [], []}` for
+every other span.
+""".
+-spec should_sample(
+    otel_ctx:t(),
+    opentelemetry:trace_id(),
+    otel_links:t(),
+    opentelemetry:span_name(),
+    opentelemetry:span_kind(),
+    opentelemetry:attributes_map(),
+    #{exclude := [binary()]}
+) -> otel_sampler:sampling_result().
 should_sample(_Ctx, _TraceId, _Links, Name, Kind, Attrs, #{exclude := List}) ->
     case Kind =:= ?SPAN_KIND_SERVER andalso excluded(Name, Attrs, List) of
         true -> {?DROP, [], []};

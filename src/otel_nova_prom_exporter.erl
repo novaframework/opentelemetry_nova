@@ -31,6 +31,7 @@ Implements the exporter API of both opentelemetry_experimental 0.6
 -define(MAX_SERIES, 2000).
 -define(OVERFLOW_ATTRS, [{'otel.metric.overflow', true}]).
 
+-doc false.
 init(_Config) ->
     case ets:info(?TABLE, owner) of
         undefined ->
@@ -47,21 +48,27 @@ init(_Config) ->
             ignore
     end.
 
+-doc false.
 export(Metrics, _Resource, _State) ->
     lists:foreach(fun accumulate_metric/1, Metrics),
     Output = render_all(),
     ets:insert(?TABLE, {metrics_output, Output}),
     ok.
 
+-doc false.
 export(metrics, Metrics, Resource, State) ->
     export(Metrics, Resource, State).
 
+-doc false.
 force_flush() ->
     ok.
 
+-doc false.
 shutdown(_State) ->
     shutdown().
 
+-doc "Deletes the metrics table, if it exists, so `get_metrics/0` returns an empty binary. Returns `ok`.".
+-spec shutdown() -> ok.
 shutdown() ->
     case ets:info(?TABLE) of
         undefined -> ok;
@@ -69,6 +76,11 @@ shutdown() ->
     end,
     ok.
 
+-doc """
+Returns the Prometheus text rendered at the last export, or an empty binary
+before the first export or when no exporter is running.
+""".
+-spec get_metrics() -> binary().
 get_metrics() ->
     case ets:info(?TABLE) of
         undefined ->

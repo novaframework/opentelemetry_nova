@@ -52,6 +52,7 @@ both spans and metrics. Spans keep the sent value as
 
 -define(CTX_KEY, otel_nova_ctx).
 
+-doc false.
 -spec init(cowboy_stream:streamid(), cowboy_req:req(), cowboy:opts()) ->
     {cowboy_stream:commands(), #state{}}.
 init(StreamID, Req, Opts) ->
@@ -65,6 +66,7 @@ init(StreamID, Req, Opts) ->
     {Commands, Next} = cowboy_stream:init(StreamID, Req1, Opts),
     {Commands, State#state{next = Next}}.
 
+-doc false.
 -spec data(cowboy_stream:streamid(), cowboy_stream:fin(), binary(), #state{}) ->
     {cowboy_stream:commands(), #state{}}.
 data(StreamID, IsFin, Data, State0 = #state{req_body_length = Acc}) ->
@@ -72,6 +74,7 @@ data(StreamID, IsFin, Data, State0 = #state{req_body_length = Acc}) ->
     {Commands, Next} = cowboy_stream:data(StreamID, IsFin, Data, State#state.next),
     {Commands, State#state{next = Next}}.
 
+-doc false.
 -spec info(cowboy_stream:streamid(), any(), #state{}) ->
     {cowboy_stream:commands(), #state{}}.
 info(_StreamID, {otel_nova_route, Route}, State) when is_binary(Route) ->
@@ -81,11 +84,13 @@ info(StreamID, Info, State0) ->
     {Commands, Next} = cowboy_stream:info(StreamID, Info, State#state.next),
     {Commands, State#state{next = Next}}.
 
+-doc false.
 -spec terminate(cowboy_stream:streamid(), cowboy_stream:reason(), #state{}) -> any().
 terminate(StreamID, Reason, State = #state{next = Next}) ->
     safely(terminate, fun() -> finish_request(State) end, ok),
     cowboy_stream:terminate(StreamID, Reason, Next).
 
+-doc false.
 -spec early_error(
     cowboy_stream:streamid(),
     cowboy_stream:reason(),
