@@ -273,10 +273,8 @@ invalid_utf8_from_h2_keeps_exposition_valid(_Config) ->
         cow_http2:settings(#{}),
         cow_http2:headers(1, fin, Headers)
     ]),
-    {ok, _} = gen_tcp:recv(Socket, 0, 2000),
-    _ = receive_spans(2),
+    ?assert(lists:member({rst_stream, 1, protocol_error}, h2_frames(Socket, <<>>))),
     ok = gen_tcp:close(Socket),
-    await_metric(~"url_scheme=\"_OTHER\""),
     Metrics = otel_nova_prom_exporter:get_metrics(),
     ?assertEqual(Metrics, unicode:characters_to_binary(Metrics)),
     {200, Scraped} = scrape(),
@@ -285,6 +283,23 @@ invalid_utf8_from_h2_keeps_exposition_valid(_Config) ->
      || Line <- binary:split(Scraped, ~"\n", [global, trim_all]),
         binary:first(Line) =/= $#
     ].
+
+h2_frames(Socket, Buffer) ->
+    case cow_http2:parse(Buffer) of
+        {ok, {rst_stream, _, _} = Frame, _} ->
+            [Frame];
+        {ok, Frame, Rest} ->
+            [Frame | h2_frames(Socket, Rest)];
+        {ignore, Rest} ->
+            h2_frames(Socket, Rest);
+        more ->
+            case gen_tcp:recv(Socket, 0, 2000) of
+                {ok, Data} when is_binary(Data) ->
+                    h2_frames(Socket, <<Buffer/binary, Data/binary>>);
+                _ ->
+                    []
+            end
+    end.
 
 invalid_forwarded_for_still_records_request(_Config) ->
     Request = [
